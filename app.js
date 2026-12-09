@@ -14,7 +14,6 @@
   let current, mode = 'ours', layerIndex = 0, routingFrame = 0, paused = reducedMotion.matches;
   let layerTimer = null, inView = false, lastDrawnFrame = -1, playRequest = 0;
   const rows = [];
-  let videoFetch = null, videoBlobUrl = null;
   const path = value => value;
   const percentage = value => `${(value * 100).toFixed(2)}%`;
   const thumb = c => c.frames[c.selected_frame || 0].thumbnail || c.frames[c.selected_frame || 0].src;
@@ -81,25 +80,11 @@
     const option = (c.options || []).find(option => option.startsWith(`${c.ours}.`));
     return option ? option.replace(/^[A-Z]\.\s*/, '') : c.ours;
   }
-  async function loadVideo(c, request) {
-    if (videoFetch) videoFetch.abort();
-    if (videoBlobUrl) { URL.revokeObjectURL(videoBlobUrl); videoBlobUrl = null; }
-    if (!c.video_parts) { video.src = path(c.video); video.load(); return; }
-    const controller = new AbortController(); videoFetch = controller;
-    video.removeAttribute('src'); video.load();
+  function loadVideo(c) {
+    // Let the browser request MP4 byte ranges instead of downloading every part.
     $('#video-label').textContent = 'Loading video…';
-    try {
-      const parts = await Promise.all(c.video_parts.map(async url => {
-        const response = await fetch(url, {signal:controller.signal});
-        if (!response.ok) throw new Error('Video unavailable');
-        return response.arrayBuffer();
-      }));
-      if (request !== playRequest) return;
-      videoBlobUrl = URL.createObjectURL(new Blob(parts, {type:'video/mp4'}));
-      video.src = videoBlobUrl; video.load();
-    } catch (error) {
-      if (error.name !== 'AbortError' && request === playRequest) $('#video-label').textContent = 'Video could not load. Select this example to retry.';
-    }
+    video.src = path(c.video);
+    video.load();
   }
   function selectCase(c) {
     current = c; routingFrame = c.selected_frame || 0; layerIndex = 0; lastDrawnFrame = -1; playRequest++;
@@ -116,7 +101,7 @@
       const button = document.createElement('button'); button.dataset.mode = key; button.textContent = modeLabel(key); button.setAttribute('aria-pressed',String(key === mode));
       button.addEventListener('click',() => { mode = key; lastDrawnFrame = -1; $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.mode === mode))); drawOverlay(); }); controls.append(button);
     }
-    video.poster = path(thumb(c)); loadVideo(c, playRequest);
+    video.poster = path(thumb(c)); loadVideo(c);
     $('#video-stage').style.aspectRatio = data ? `${data.width}/${data.height}` : '4/3';
     $('#video-stage').style.setProperty('--video-aspect', data ? data.width / data.height : 4 / 3);
     $$('[data-case]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.case === c.id)));
@@ -177,6 +162,9 @@
     lastDrawnFrame = -1; drawOverlay(); maybePlay();
   });
   video.addEventListener('timeupdate',drawOverlay); video.addEventListener('seeked',() => { lastDrawnFrame=-1; drawOverlay(); });
+  video.addEventListener('waiting',() => { $('#video-label').textContent = 'Buffering video…'; });
+  video.addEventListener('playing',() => { lastDrawnFrame=-1; drawOverlay(); });
+  video.addEventListener('error',() => { $('#video-label').textContent = 'Video could not load. Select this example to retry.'; });
   // Browser frame callbacks track the actual decoded frame rather than a wall-clock timer.
   if ('requestVideoFrameCallback' in video) {
     const onFrame = (_now,metadata) => {
