@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="MoVE-MLLM: Adaptive Spatial Reasoning with Evolving Visual Expert Selection. Watch spatial predictions and see visual experts change across layers.">
+<title>MoVE-MLLM · Adaptive Spatial Reasoning</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%238eade1'/%3E%3Ctext x='13' y='45' fill='white' font-size='42' font-family='sans-serif'%3EM%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+<a class="brand" href="#top">MoVE-MLLM</a>
+<nav aria-label="Page sections"><a href="#cases" class="active">Cases</a><a href="#selection">Expert selection</a><a href="#method">How it works</a><a href="#results">Results</a><a href="#qualitative">Gallery</a><a href="#citation">Citation</a></nav>
+
+</header>
+<main id="main">
+<header class="intro" id="top"><div class="intro-copy">
+<p class="eyebrow">MoVE-MLLM</p>
+<h1>Adaptive Spatial Reasoning<br>with <span>Evolving Visual Expert Selection</span></h1>
+<div class="authors"><span class="author">Yu Cheng<sup>*</sup></span><span class="author">Zhipeng Du<sup>*</sup></span><span class="author">Hakan Bilen</span></div>
+<p class="affiliation">University of Edinburgh <span>* Equal contribution</span></p>
+<div class="actions"><a class="button primary" href="assets/manuscript.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v5h4M9 12h6M9 16h6"/></svg>Paper</a><button class="button release-button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/></svg><span>Code <small>(coming soon)</small></span></button><button class="button release-button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg><span>Model <small>(coming soon)</small></span></button><a class="button" href="#citation">BibTeX</a></div>
+<p class="intro-line">Scene understanding and spatial reasoning call for different visual information.<br>MoVE-MLLM learns which visual experts to use as reasoning evolves.</p>
+</div><figure class="hero-visual" aria-label="Full paper teaser">
+<p class="hero-question">Which way to the stove?</p>
+<div class="hero-scene"><img src="assets/teaser_.png" alt="Full MoVE-MLLM teaser with multi-view images, a navigation question, model answers and expert selection across layers"></div>
+<figcaption><span class="hero-answer">Turn right.</span><span>Scene illustration from the paper</span></figcaption>
+</figure></header>
+<section id="cases" class="section cases-section">
+<div class="section-heading"><div><p class="eyebrow">See it in action</p><h2>Understanding and Reasoning</h2></div><div class="gallery-arrows"><button id="gallery-prev" aria-label="Previous examples">‹</button><button id="gallery-next" aria-label="Next examples">›</button></div></div>
+<div id="task-filters" class="text-tabs" role="group" aria-label="Filter cases"><button data-task="all" aria-pressed="true">All cases</button><button data-task="3D detection" aria-pressed="false">Detection</button><button data-task="3D grounding" aria-pressed="false">Find an object</button><button data-task="3D captioning" aria-pressed="false">Describe an object</button><button data-task="Spatial reasoning" aria-pressed="false">Spatial questions</button></div>
+<div id="case-gallery" class="filmstrip" aria-label="Choose an example"></div>
+<div class="case-heading"><p id="case-task" class="eyebrow"></p><h3 id="case-title"></h3></div>
+<div class="case-workspace">
+<div class="case-visual">
+<div id="overlay-controls" class="text-tabs compact" role="group" aria-label="Video annotation"></div>
+<div class="video-stage" id="video-stage"><video id="case-video" controls muted loop playsinline preload="metadata" aria-label="Selected example video"></video><canvas id="video-overlay" width="1296" height="968" aria-hidden="true"></canvas><div id="video-label" class="video-label"></div></div>
+<p id="video-note" class="caption"></p>
+<div class="question-answer"><p class="small-label">Question</p><p id="case-question"></p><p class="small-label answer-label">MoVE-MLLM</p><p id="case-answer"></p></div>
+
+</div>
+<div id="selection" class="routing">
+<div class="routing-top"><p class="eyebrow">Recorded expert selection</p><button id="pause-layers" class="plain-button" aria-pressed="false">Pause</button></div>
+<h3>Different layers. Different experts.</h3>
+<div class="routing-input"><img id="routing-input-image" alt="Input used for these recorded weights"><div><strong id="routing-input-label"></strong><span>Same input, three layers</span></div></div>
+<div class="layer-track" role="group" aria-label="Decoder layer"><button data-layer="0" aria-pressed="true">Layer 0</button><span></span><button data-layer="1" aria-pressed="false">Layer 1</button><span></span><button data-layer="2" aria-pressed="false">Layer 2</button></div>
+<div id="expert-bars" class="expert-bars"></div>
+<p id="layer-summary" class="layer-summary"></p>
+<div class="visual-use"><span>Visual input used <button class="info-button" aria-label="About visual input used" title="The recorded gate (alpha): how strongly the combined expert features are added at this layer. It is separate from the expert weights above.">?</button></span><strong id="injection-value"></strong></div>
+<p class="caption">Recorded expert weights. Layers replay automatically for the input shown above; the video plays independently.</p>
+</div>
+</div>
+<noscript><p>Enable JavaScript to view the examples and layer animation.</p></noscript>
+</section>
+<section id="method" class="section method-section">
+<div class="section-heading"><div><p class="eyebrow">Method</p><h2>How it works</h2></div></div>
+<div class="method-copy">
+<article><h3>Why choose visual experts dynamically?</h3><p>Existing methods often use geometric information by default for scene understanding and spatial reasoning. Yet the most useful visual clues depend on the scene and question. MoVE-MLLM learns which experts to draw on and adapts that choice as reasoning evolves.</p></article>
+<article><h3>Part 1: Select and combine visual experts</h3><p>A pool of pretrained visual experts provides complementary features. Guided by the scene and the current language context, MoVE-MLLM selects relevant experts and combines their features at different layers.</p></article>
+<article><h3>Part 2: Integrate visual evidence into reasoning</h3><p>The combined features update the LLM’s existing visual representations. A learned gate controls how much they contribute at each layer, allowing the model to incorporate relevant visual evidence as its reasoning evolves.</p></article>
+</div>
+<figure class="method-figure"><button class="zoomable" id="enlarge-method" aria-label="Enlarge method diagram"><img src="assets/overview_.png" alt="MoVE-MLLM: pretrained visual experts, language-guided top-three selection and gated updates across decoder layers" loading="lazy"></button><figcaption>MoVE-MLLM architecture. Select the diagram to enlarge.</figcaption></figure>
+</section>
+<section id="results" class="section results-section">
+<div class="section-heading"><div><p class="eyebrow">Results</p><h2>Scene understanding and Spatial reasoning</h2></div></div>
+<p class="results-key"><span class="legend-swatch"></span> Our scores are highlighted in soft blue. Stronger shading shows a larger gain within each table; peach marks a decrease.</p>
+<div class="result-index" role="tablist" aria-label="Result tasks">
+<button type="button" role="tab" id="result-tab-detection" aria-controls="results-detection" aria-selected="true" tabindex="0"><span class="result-tab-task">3D detection</span><span class="result-tab-dataset">ScanNet</span></button>
+<button type="button" role="tab" id="result-tab-grounding" aria-controls="results-grounding" aria-selected="false" tabindex="-1"><span class="result-tab-task">3D grounding</span><span class="result-tab-dataset">ScanRefer</span></button>
+<button type="button" role="tab" id="result-tab-captioning" aria-controls="results-captioning" aria-selected="false" tabindex="-1"><span class="result-tab-task">3D captioning</span><span class="result-tab-dataset">Scan2Cap</span></button>
+<button type="button" role="tab" id="result-tab-video-spatial" aria-controls="results-video-spatial" aria-selected="false" tabindex="-1"><span class="result-tab-task">Video reasoning</span><span class="result-tab-dataset">VSI-Bench</span></button>
+<button type="button" role="tab" id="result-tab-image-spatial" aria-controls="results-image-spatial" aria-selected="false" tabindex="-1"><span class="result-tab-task">Image reasoning</span><span class="result-tab-dataset">CV-Bench</span></button>
+</div>
+<article class="task-results" id="results-detection" role="tabpanel" aria-labelledby="result-tab-detection" tabindex="0"><div class="task-table-heading"><div><p class="eyebrow">ScanNet</p><h3>3D object detection</h3></div><a class="table-paper-link" href="assets/manuscript.pdf">Paper</a></div>
+<p class="result-takeaway">F1 improves from 38.2 to 46.2 with four views, and from 36.4 to 52.9 with six views, compared with VG-LLM (3B).</p>
+<div class="table-scroll" role="region" aria-label="ScanNet full results" tabindex="0"><table class="paper-table detection"><caption>ScanNet · 3D object detection</caption><thead>
+<tr class="column-groups"><th rowspan="2" scope="col">Model</th>
+<th colspan="8" scope="colgroup">Selected categories · F1</th><th colspan="3" scope="colgroup">20 common classes</th>
+</tr><tr>
+<th scope="col">Chair</th>
+<th scope="col">Cabinet</th>
+<th scope="col">Table</th>
+<th scope="col">Bin</th>
+<th scope="col">Couch</th>
+<th scope="col">Bed</th>
+<th scope="col">Bathtub</th>
+<th scope="col">Toilet</th>
+<th scope="col">P₂₅</th>
+<th scope="col">R₂₅</th>
+<th scope="col">F1₂₅</th>
+</tr></thead><tbody>
+<tr class="table-group"><th colspan="12" scope="rowgroup">4 views</th></tr>
+<tr class="baseline-row" data-model="Qwen2.5-VL-3B"><th scope="row">Qwen2.5-VL-3B</th>
+<td><span class="score">37.7</span></td>
+<td><span class="score">10.2</span></td>
+<td><span class="score">35.0</span></td>
+<td><span class="score">23.1</span></td>
+<td><span class="score">39.0</span></td>
+<td><span class="score">64.8</span></td>
+<td><span class="score">32.4</span></td>
+<td><span class="score">68.8</span></td>
+<td><span class="score">32.6</span></td>
+<td><span class="score">27.9</span></td>
+<td><span class="score">30.0</span></td>
+</tr>
+<tr class="baseline-row" data-model="Qwen2.5-VL-7B"><th scope="row">Qwen2.5-VL-7B</th>
+<td><span class="score">41.2</span></td>
+<td><span class="score">11.6</span></td>
+<td><span class="score">36.5</span></td>
+<td><span class="score">30.2</span></td>
+<td><span class="score">41.1</span></td>
+<td><span class="score">68.2</span></td>
+<td><span class="score">36.6</span></td>
+<td><span class="score">68.7</span></td>
+<td><span class="score">34.6</span></td>
+<td><span class="score">31.0</span></td>
+<td><span class="score">32.5</span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM (Qwen-3B)"><th scope="row">VG-LLM (Qwen-3B)</th>
+<td><span class="score">49.7</span></td>
+<td><span class="score">13.1</span></td>
+<td><span class="score">41.3</span></td>
+<td><span class="score">39.2</span></td>
+<td><span class="score">44.6</span></td>
+<td><span class="score">71.2</span></td>
+<td><span class="score">33.5</span></td>
+<td><span class="score">83.4</span></td>
+<td><span class="score">41.7</span></td>
+<td><span class="score">35.7</span></td>
+<td><span class="score">38.2</span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM (Qwen-7B)"><th scope="row">VG-LLM (Qwen-7B)</th>
+<td><span class="score">54.0</span></td>
+<td><span class="score best">17.1</span></td>
+<td><span class="score">46.5</span></td>
+<td><span class="score">39.8</span></td>
+<td><span class="score">47.0</span></td>
+<td><span class="score">74.1</span></td>
+<td><span class="score best">42.1</span></td>
+<td><span class="score">82.5</span></td>
+<td><span class="score">43.4</span></td>
+<td><span class="score">39.6</span></td>
+<td><span class="score">41.2</span></td>
+</tr>
+<tr class="ours-row" data-model="MoVE-MLLM (Qwen-3B)"><th scope="row">MoVE-MLLM (Qwen-3B)<span class="ours-label">Ours</span></th>
+<td style="background:rgba(111,157,229,0.124)"><span class="score best">63.9</span><span class="cell-delta gain" aria-label="+14.2 points versus VG-LLM (3B)" title="+14.2 points vs. VG-LLM (3B)">+14.2</span></td>
+<td style="background:rgba(111,157,229,0.075)"><span class="score">16.5</span><span class="cell-delta gain" aria-label="+3.4 points versus VG-LLM (3B)" title="+3.4 points vs. VG-LLM (3B)">+3.4</span></td>
+<td style="background:rgba(111,157,229,0.117)"><span class="score best">53.8</span><span class="cell-delta gain" aria-label="+12.5 points versus VG-LLM (3B)" title="+12.5 points vs. VG-LLM (3B)">+12.5</span></td>
+<td style="background:rgba(111,157,229,0.116)"><span class="score best">51.6</span><span class="cell-delta gain" aria-label="+12.4 points versus VG-LLM (3B)" title="+12.4 points vs. VG-LLM (3B)">+12.4</span></td>
+<td style="background:rgba(111,157,229,0.093)"><span class="score best">51.9</span><span class="cell-delta gain" aria-label="+7.3 points versus VG-LLM (3B)" title="+7.3 points vs. VG-LLM (3B)">+7.3</span></td>
+<td style="background:rgba(111,157,229,0.099)"><span class="score best">79.8</span><span class="cell-delta gain" aria-label="+8.6 points versus VG-LLM (3B)" title="+8.6 points vs. VG-LLM (3B)">+8.6</span></td>
+<td style="background:rgba(111,157,229,0.063)"><span class="score">34.1</span><span class="cell-delta gain" aria-label="+0.6 points versus VG-LLM (3B)" title="+0.6 points vs. VG-LLM (3B)">+0.6</span></td>
+<td style="background:rgba(111,157,229,0.085)"><span class="score best">89.0</span><span class="cell-delta gain" aria-label="+5.6 points versus VG-LLM (3B)" title="+5.6 points vs. VG-LLM (3B)">+5.6</span></td>
+<td style="background:rgba(111,157,229,0.084)"><span class="score best">47.0</span><span class="cell-delta gain" aria-label="+5.3 points versus VG-LLM (3B)" title="+5.3 points vs. VG-LLM (3B)">+5.3</span></td>
+<td style="background:rgba(111,157,229,0.107)"><span class="score best">46.0</span><span class="cell-delta gain" aria-label="+10.3 points versus VG-LLM (3B)" title="+10.3 points vs. VG-LLM (3B)">+10.3</span></td>
+<td style="background:rgba(111,157,229,0.096)"><span class="score best">46.2</span><span class="cell-delta gain" aria-label="+8.0 points versus VG-LLM (3B)" title="+8.0 points vs. VG-LLM (3B)">+8.0</span></td>
+</tr>
+<tr class="table-group"><th colspan="12" scope="rowgroup">6 views</th></tr>
+<tr class="baseline-row" data-model="Qwen2.5-VL-3B"><th scope="row">Qwen2.5-VL-3B</th>
+<td><span class="score">32.8</span></td>
+<td><span class="score">7.8</span></td>
+<td><span class="score">31.3</span></td>
+<td><span class="score">20.9</span></td>
+<td><span class="score">32.2</span></td>
+<td><span class="score">58.8</span></td>
+<td><span class="score">36.5</span></td>
+<td><span class="score">66.1</span></td>
+<td><span class="score">27.8</span></td>
+<td><span class="score">24.1</span></td>
+<td><span class="score">25.7</span></td>
+</tr>
+<tr class="baseline-row" data-model="Qwen2.5-VL-7B"><th scope="row">Qwen2.5-VL-7B</th>
+<td><span class="score">36.1</span></td>
+<td><span class="score">10.6</span></td>
+<td><span class="score">32.7</span></td>
+<td><span class="score">25.0</span></td>
+<td><span class="score">40.7</span></td>
+<td><span class="score">64.6</span></td>
+<td><span class="score">38.4</span></td>
+<td><span class="score">68.6</span></td>
+<td><span class="score">31.8</span></td>
+<td><span class="score">28.0</span></td>
+<td><span class="score">29.6</span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM (Qwen-3B)"><th scope="row">VG-LLM (Qwen-3B)</th>
+<td><span class="score">41.6</span></td>
+<td><span class="score">12.4</span></td>
+<td><span class="score">39.8</span></td>
+<td><span class="score">33.1</span></td>
+<td><span class="score">45.0</span></td>
+<td><span class="score">70.2</span></td>
+<td><span class="score">33.8</span></td>
+<td><span class="score">80.6</span></td>
+<td><span class="score">39.7</span></td>
+<td><span class="score">34.0</span></td>
+<td><span class="score">36.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM (Qwen-7B)"><th scope="row">VG-LLM (Qwen-7B)</th>
+<td><span class="score">48.7</span></td>
+<td><span class="score">17.9</span></td>
+<td><span class="score">44.8</span></td>
+<td><span class="score">38.5</span></td>
+<td><span class="score">46.4</span></td>
+<td><span class="score">75.8</span></td>
+<td><span class="score">40.4</span></td>
+<td><span class="score">83.2</span></td>
+<td><span class="score">43.5</span></td>
+<td><span class="score">38.7</span></td>
+<td><span class="score">40.8</span></td>
+</tr>
+<tr class="ours-row" data-model="MoVE-MLLM (Qwen-3B)"><th scope="row">MoVE-MLLM (Qwen-3B)<span class="ours-label">Ours</span></th>
+<td style="background:rgba(111,157,229,0.136)"><span class="score best">58.4</span><span class="cell-delta gain" aria-label="+16.8 points versus VG-LLM (3B)" title="+16.8 points vs. VG-LLM (3B)">+16.8</span></td>
+<td style="background:rgba(111,157,229,0.133)"><span class="score best">28.5</span><span class="cell-delta gain" aria-label="+16.1 points versus VG-LLM (3B)" title="+16.1 points vs. VG-LLM (3B)">+16.1</span></td>
+<td style="background:rgba(111,157,229,0.158)"><span class="score best">61.4</span><span class="cell-delta gain" aria-label="+21.6 points versus VG-LLM (3B)" title="+21.6 points vs. VG-LLM (3B)">+21.6</span></td>
+<td style="background:rgba(111,157,229,0.132)"><span class="score best">49.0</span><span class="cell-delta gain" aria-label="+15.9 points versus VG-LLM (3B)" title="+15.9 points vs. VG-LLM (3B)">+15.9</span></td>
+<td style="background:rgba(111,157,229,0.154)"><span class="score best">65.9</span><span class="cell-delta gain" aria-label="+20.9 points versus VG-LLM (3B)" title="+20.9 points vs. VG-LLM (3B)">+20.9</span></td>
+<td style="background:rgba(111,157,229,0.147)"><span class="score best">89.4</span><span class="cell-delta gain" aria-label="+19.2 points versus VG-LLM (3B)" title="+19.2 points vs. VG-LLM (3B)">+19.2</span></td>
+<td style="background:rgba(111,157,229,0.310)"><span class="score best">89.1</span><span class="cell-delta gain" aria-label="+55.3 points versus VG-LLM (3B)" title="+55.3 points vs. VG-LLM (3B)">+55.3</span></td>
+<td style="background:rgba(111,157,229,0.092)"><span class="score best">87.6</span><span class="cell-delta gain" aria-label="+7.0 points versus VG-LLM (3B)" title="+7.0 points vs. VG-LLM (3B)">+7.0</span></td>
+<td style="background:rgba(111,157,229,0.128)"><span class="score best">54.7</span><span class="cell-delta gain" aria-label="+15.0 points versus VG-LLM (3B)" title="+15.0 points vs. VG-LLM (3B)">+15.0</span></td>
+<td style="background:rgba(111,157,229,0.140)"><span class="score best">51.7</span><span class="cell-delta gain" aria-label="+17.7 points versus VG-LLM (3B)" title="+17.7 points vs. VG-LLM (3B)">+17.7</span></td>
+<td style="background:rgba(111,157,229,0.135)"><span class="score best">52.9</span><span class="cell-delta gain" aria-label="+16.5 points versus VG-LLM (3B)" title="+16.5 points vs. VG-LLM (3B)">+16.5</span></td>
+</tr>
+</tbody></table></div>
+<p class="table-description">Category F1 and mean precision, recall and F1 over 20 common classes, at 3D IoU 0.25.</p>
+<p class="table-note"><strong>Bold</strong>: best within each input or view setting. <span class="legend-swatch"></span> Our row; small numbers show change vs. VG-LLM (3B). A dash means not reported.</p></article>
+<article class="task-results" id="results-grounding" role="tabpanel" aria-labelledby="result-tab-grounding" tabindex="0" hidden><div class="task-table-heading"><div><p class="eyebrow">ScanRefer</p><h3>3D visual grounding</h3></div><a class="table-paper-link" href="assets/manuscript.pdf">Paper</a></div>
+<p class="result-takeaway">With RGB-only inputs, MoVE-MLLM reaches 49.4 Acc@0.25 and 23.6 Acc@0.5, ahead of both VG-LLM variants.</p>
+<div class="table-scroll" role="region" aria-label="ScanRefer full results" tabindex="0"><table class="paper-table grounding"><caption>ScanRefer · 3D visual grounding</caption><thead>
+<tr><th scope="col">Model</th>
+<th scope="col">3D input</th>
+<th scope="col">Acc@0.25</th>
+<th scope="col">Acc@0.5</th>
+</tr></thead><tbody>
+<tr class="table-group"><th colspan="4" scope="rowgroup">Explicit 3D input</th></tr>
+<tr class="baseline-row" data-model="ScanRefer"><th scope="row">ScanRefer</th>
+<td class="input-type">Yes</td>
+<td><span class="score">37.3</span></td>
+<td><span class="score">24.3</span></td>
+</tr>
+<tr class="baseline-row" data-model="MVT"><th scope="row">MVT</th>
+<td class="input-type">Yes</td>
+<td><span class="score">40.8</span></td>
+<td><span class="score">33.3</span></td>
+</tr>
+<tr class="baseline-row" data-model="ViL3DRel"><th scope="row">ViL3DRel</th>
+<td class="input-type">Yes</td>
+<td><span class="score">47.9</span></td>
+<td><span class="score">37.7</span></td>
+</tr>
+<tr class="baseline-row" data-model="3D-LLM"><th scope="row">3D-LLM</th>
+<td class="input-type">Yes</td>
+<td><span class="score">30.3</span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+</tr>
+<tr class="baseline-row" data-model="Chat-3D v2"><th scope="row">Chat-3D v2</th>
+<td class="input-type">Yes</td>
+<td><span class="score">35.9</span></td>
+<td><span class="score">30.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="Grounded 3D-LLM"><th scope="row">Grounded 3D-LLM</th>
+<td class="input-type">Yes</td>
+<td><span class="score">47.9</span></td>
+<td><span class="score">44.1</span></td>
+</tr>
+<tr class="baseline-row" data-model="ChatScene"><th scope="row">ChatScene</th>
+<td class="input-type">Yes</td>
+<td><span class="score">55.5</span></td>
+<td><span class="score">50.2</span></td>
+</tr>
+<tr class="baseline-row" data-model="LLaVA-3D"><th scope="row">LLaVA-3D</th>
+<td class="input-type">Yes</td>
+<td><span class="score">54.1</span></td>
+<td><span class="score">42.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="Video-3D LLM"><th scope="row">Video-3D LLM</th>
+<td class="input-type">Yes</td>
+<td><span class="score best">58.1</span></td>
+<td><span class="score best">51.7</span></td>
+</tr>
+<tr class="table-group"><th colspan="4" scope="rowgroup">RGB-only input</th></tr>
+<tr class="baseline-row" data-model="SPAR"><th scope="row">SPAR</th>
+<td class="input-type">No</td>
+<td><span class="score">31.9</span></td>
+<td><span class="score">12.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM (3B)"><th scope="row">VG-LLM (3B)</th>
+<td class="input-type">No</td>
+<td><span class="score">36.4</span></td>
+<td><span class="score">11.8</span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM (7B)"><th scope="row">VG-LLM (7B)</th>
+<td class="input-type">No</td>
+<td><span class="score">41.6</span></td>
+<td><span class="score">14.9</span></td>
+</tr>
+<tr class="ours-row" data-model="MoVE-MLLM (3B)"><th scope="row">MoVE-MLLM (3B)<span class="ours-label">Ours</span></th>
+<td class="input-type">No</td>
+<td style="background:rgba(111,157,229,0.310)"><span class="score best">49.4</span><span class="cell-delta gain" aria-label="+13.0 points versus VG-LLM (3B)" title="+13.0 points vs. VG-LLM (3B)">+13.0</span></td>
+<td style="background:rgba(111,157,229,0.287)"><span class="score best">23.6</span><span class="cell-delta gain" aria-label="+11.8 points versus VG-LLM (3B)" title="+11.8 points vs. VG-LLM (3B)">+11.8</span></td>
+</tr>
+</tbody></table></div>
+<p class="table-description">Grounding accuracy at two 3D IoU thresholds. Explicit 3D inputs and RGB-only methods are grouped separately.</p>
+<p class="table-note"><strong>Bold</strong>: best within each input or view setting. <span class="legend-swatch"></span> Our row; small numbers show change vs. VG-LLM (3B). A dash means not reported.</p></article>
+<article class="task-results" id="results-captioning" role="tabpanel" aria-labelledby="result-tab-captioning" tabindex="0" hidden><div class="task-table-heading"><div><p class="eyebrow">Scan2Cap</p><h3>3D dense captioning</h3></div><a class="table-paper-link" href="assets/manuscript.pdf">Paper</a></div>
+<p class="result-takeaway">MoVE-MLLM has the highest CIDEr score in this table: 82.8. The other captioning metrics remain close to VG-LLM (7B).</p>
+<div class="table-scroll" role="region" aria-label="Scan2Cap full results" tabindex="0"><table class="paper-table captioning"><caption>Scan2Cap · 3D dense captioning</caption><thead>
+<tr><th scope="col">Model</th>
+<th scope="col">3D input</th>
+<th scope="col">C@0.5</th>
+<th scope="col">B-4@0.5</th>
+<th scope="col">M@0.5</th>
+<th scope="col">R@0.5</th>
+</tr></thead><tbody>
+<tr class="table-group"><th colspan="6" scope="rowgroup">Explicit 3D input</th></tr>
+<tr class="baseline-row" data-model="Scan2Cap"><th scope="row">Scan2Cap</th>
+<td class="input-type">Yes</td>
+<td><span class="score">39.1</span></td>
+<td><span class="score">23.3</span></td>
+<td><span class="score">22.0</span></td>
+<td><span class="score">44.8</span></td>
+</tr>
+<tr class="baseline-row" data-model="3DJCG"><th scope="row">3DJCG</th>
+<td class="input-type">Yes</td>
+<td><span class="score">49.5</span></td>
+<td><span class="score best">51.0</span></td>
+<td><span class="score">24.2</span></td>
+<td><span class="score">50.8</span></td>
+</tr>
+<tr class="baseline-row" data-model="D3Net"><th scope="row">D3Net</th>
+<td class="input-type">Yes</td>
+<td><span class="score">62.6</span></td>
+<td><span class="score">35.7</span></td>
+<td><span class="score">25.7</span></td>
+<td><span class="score">53.9</span></td>
+</tr>
+<tr class="baseline-row" data-model="Vote2Cap-DETR"><th scope="row">Vote2Cap-DETR</th>
+<td class="input-type">Yes</td>
+<td><span class="score">61.8</span></td>
+<td><span class="score">34.5</span></td>
+<td><span class="score">26.2</span></td>
+<td><span class="score">54.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="LL3DA"><th scope="row">LL3DA</th>
+<td class="input-type">Yes</td>
+<td><span class="score">65.2</span></td>
+<td><span class="score">36.8</span></td>
+<td><span class="score">26.0</span></td>
+<td><span class="score">55.0</span></td>
+</tr>
+<tr class="baseline-row" data-model="Chat-3D v2"><th scope="row">Chat-3D v2</th>
+<td class="input-type">Yes</td>
+<td><span class="score">63.9</span></td>
+<td><span class="score">31.8</span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+</tr>
+<tr class="baseline-row" data-model="Grounded 3D-LLM"><th scope="row">Grounded 3D-LLM</th>
+<td class="input-type">Yes</td>
+<td><span class="score">70.2</span></td>
+<td><span class="score">35.0</span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+</tr>
+<tr class="baseline-row" data-model="LEO"><th scope="row">LEO</th>
+<td class="input-type">Yes</td>
+<td><span class="score">72.4</span></td>
+<td><span class="score">38.2</span></td>
+<td><span class="score">27.9</span></td>
+<td><span class="score">58.1</span></td>
+</tr>
+<tr class="baseline-row" data-model="ChatScene"><th scope="row">ChatScene</th>
+<td class="input-type">Yes</td>
+<td><span class="score">77.1</span></td>
+<td><span class="score">36.5</span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+</tr>
+<tr class="baseline-row" data-model="LLaVA-3D"><th scope="row">LLaVA-3D</th>
+<td class="input-type">Yes</td>
+<td><span class="score">79.2</span></td>
+<td><span class="score">41.1</span></td>
+<td><span class="score best">30.2</span></td>
+<td><span class="score best">63.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="Video-3D LLM"><th scope="row">Video-3D LLM</th>
+<td class="input-type">Yes</td>
+<td><span class="score best">80.0</span></td>
+<td><span class="score">40.2</span></td>
+<td><span class="score">28.5</span></td>
+<td><span class="score">61.7</span></td>
+</tr>
+<tr class="table-group"><th colspan="6" scope="rowgroup">RGB-only input</th></tr>
+<tr class="baseline-row" data-model="VG-LLM (3B)"><th scope="row">VG-LLM (3B)</th>
+<td class="input-type">No</td>
+<td><span class="score">78.6</span></td>
+<td><span class="score">40.9</span></td>
+<td><span class="score">28.6</span></td>
+<td><span class="score">62.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM (7B)"><th scope="row">VG-LLM (7B)</th>
+<td class="input-type">No</td>
+<td><span class="score">80.0</span></td>
+<td><span class="score best">41.5</span></td>
+<td><span class="score best">28.9</span></td>
+<td><span class="score best">62.6</span></td>
+</tr>
+<tr class="ours-row" data-model="MoVE-MLLM (3B)"><th scope="row">MoVE-MLLM (3B)<span class="ours-label">Ours</span></th>
+<td class="input-type">No</td>
+<td style="background:rgba(111,157,229,0.310)"><span class="score best">82.8</span><span class="cell-delta gain" aria-label="+4.2 points versus VG-LLM (3B)" title="+4.2 points vs. VG-LLM (3B)">+4.2</span></td>
+<td style="background:rgba(111,157,229,0.072)"><span class="score">41.1</span><span class="cell-delta gain" aria-label="+0.2 points versus VG-LLM (3B)" title="+0.2 points vs. VG-LLM (3B)">+0.2</span></td>
+<td style="background:rgba(111,157,229,0.072)"><span class="score">28.8</span><span class="cell-delta gain" aria-label="+0.2 points versus VG-LLM (3B)" title="+0.2 points vs. VG-LLM (3B)">+0.2</span></td>
+<td style="background:rgba(111,157,229,0.066)"><span class="score">62.5</span><span class="cell-delta gain" aria-label="+0.1 points versus VG-LLM (3B)" title="+0.1 points vs. VG-LLM (3B)">+0.1</span></td>
+</tr>
+</tbody></table></div>
+<p class="table-description">CIDEr, BLEU-4, METEOR and ROUGE-L at 3D IoU 0.5. Explicit 3D inputs and RGB-only methods are grouped separately.</p>
+<p class="table-note"><strong>Bold</strong>: best within each input or view setting. <span class="legend-swatch"></span> Our row; small numbers show change vs. VG-LLM (3B). A dash means not reported.</p></article>
+<article class="task-results" id="results-video-spatial" role="tabpanel" aria-labelledby="result-tab-video-spatial" tabindex="0" hidden><div class="task-table-heading"><div><p class="eyebrow">VSI-Bench</p><h3>Video spatial reasoning</h3></div><a class="table-paper-link" href="assets/manuscript.pdf">Paper</a></div>
+<p class="result-takeaway">MoVE-MLLM improves relative direction and route planning over VG-LLM, while its overall average is lower: 45.6 versus 47.3.</p>
+<div class="table-scroll" role="region" aria-label="VSI-Bench full results" tabindex="0"><table class="paper-table video-spatial"><caption>VSI-Bench · Video spatial reasoning</caption><thead>
+<tr class="column-groups"><th rowspan="2" scope="col">Model</th>
+<th rowspan="2" scope="col">Avg.</th><th colspan="4" scope="colgroup" class="numerical">Numerical</th><th colspan="4" scope="colgroup" class="multiple-choice">Multiple choice</th>
+</tr><tr>
+<th scope="col">Object count</th>
+<th scope="col">Absolute distance</th>
+<th scope="col">Object size</th>
+<th scope="col">Room size</th>
+<th scope="col">Relative distance</th>
+<th scope="col">Relative direction</th>
+<th scope="col">Route planning</th>
+<th scope="col">Appearance order</th>
+</tr></thead><tbody>
+<tr class="table-group"><th colspan="10" scope="rowgroup">General-purpose models</th></tr>
+<tr class="baseline-row" data-model="InternVL2-8B"><th scope="row">InternVL2-8B</th>
+<td><span class="score">34.6</span></td>
+<td><span class="score">23.1</span></td>
+<td><span class="score">28.7</span></td>
+<td><span class="score">48.2</span></td>
+<td><span class="score">39.8</span></td>
+<td><span class="score">36.7</span></td>
+<td><span class="score">30.7</span></td>
+<td><span class="score">29.9</span></td>
+<td><span class="score">39.6</span></td>
+</tr>
+<tr class="baseline-row" data-model="InternVL2-40B"><th scope="row">InternVL2-40B</th>
+<td><span class="score">36.0</span></td>
+<td><span class="score">34.9</span></td>
+<td><span class="score">26.9</span></td>
+<td><span class="score">46.5</span></td>
+<td><span class="score">31.8</span></td>
+<td><span class="score">42.1</span></td>
+<td><span class="score">32.2</span></td>
+<td><span class="score">34.0</span></td>
+<td><span class="score">39.6</span></td>
+</tr>
+<tr class="baseline-row" data-model="LongVILA-8B"><th scope="row">LongVILA-8B</th>
+<td><span class="score">21.6</span></td>
+<td><span class="score">29.1</span></td>
+<td><span class="score">9.1</span></td>
+<td><span class="score">16.7</span></td>
+<td><span class="score">0.0</span></td>
+<td><span class="score">29.6</span></td>
+<td><span class="score">30.7</span></td>
+<td><span class="score">32.5</span></td>
+<td><span class="score">25.5</span></td>
+</tr>
+<tr class="baseline-row" data-model="VILA-1.5-40B"><th scope="row">VILA-1.5-40B</th>
+<td><span class="score">31.2</span></td>
+<td><span class="score">22.4</span></td>
+<td><span class="score">24.8</span></td>
+<td><span class="score">48.7</span></td>
+<td><span class="score">22.7</span></td>
+<td><span class="score">40.5</span></td>
+<td><span class="score">25.7</span></td>
+<td><span class="score">31.5</span></td>
+<td><span class="score">32.9</span></td>
+</tr>
+<tr class="baseline-row" data-model="LLaVA-NeXT-Video-72B"><th scope="row">LLaVA-NeXT-Video-72B</th>
+<td><span class="score">40.9</span></td>
+<td><span class="score">48.9</span></td>
+<td><span class="score">22.8</span></td>
+<td><span class="score">57.4</span></td>
+<td><span class="score">35.3</span></td>
+<td><span class="score">42.4</span></td>
+<td><span class="score">36.7</span></td>
+<td><span class="score">35.0</span></td>
+<td><span class="score best">48.6</span></td>
+</tr>
+<tr class="baseline-row" data-model="LLaVA-OneVision-72B"><th scope="row">LLaVA-OneVision-72B</th>
+<td><span class="score">40.2</span></td>
+<td><span class="score">43.5</span></td>
+<td><span class="score">23.9</span></td>
+<td><span class="score best">57.6</span></td>
+<td><span class="score">37.5</span></td>
+<td><span class="score">42.5</span></td>
+<td><span class="score">39.9</span></td>
+<td><span class="score">32.5</span></td>
+<td><span class="score">44.6</span></td>
+</tr>
+<tr class="table-group"><th colspan="10" scope="rowgroup">Spatial-enhanced models</th></tr>
+<tr class="baseline-row" data-model="SAT-LLaVA-Video-7B"><th scope="row">SAT-LLaVA-Video-7B</th>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score">47.3</span></td>
+<td><span class="score">41.1</span></td>
+<td><span class="score">37.1</span></td>
+<td><span class="score best">36.1</span></td>
+<td><span class="score">40.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="SPAR-8B"><th scope="row">SPAR-8B</th>
+<td><span class="score">41.1</span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+<td><span class="score"><span aria-label="Not reported">—</span></span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM (Qwen2.5-VL-3B)"><th scope="row">VG-LLM (Qwen2.5-VL-3B)</th>
+<td><span class="score best">47.3</span></td>
+<td><span class="score best">66.0</span></td>
+<td><span class="score best">37.8</span></td>
+<td><span class="score">55.2</span></td>
+<td><span class="score best">59.2</span></td>
+<td><span class="score best">44.6</span></td>
+<td><span class="score">45.6</span></td>
+<td><span class="score">33.5</span></td>
+<td><span class="score">36.4</span></td>
+</tr>
+<tr class="ours-row" data-model="MoVE-MLLM (Qwen2.5-VL-3B)"><th scope="row">MoVE-MLLM (Qwen2.5-VL-3B)<span class="ours-label">Ours</span></th>
+<td style="background:rgba(242,185,120,0.122)"><span class="score">45.6</span><span class="cell-delta decline" aria-label="−1.7 points versus VG-LLM (3B)" title="−1.7 points vs. VG-LLM (3B)">−1.7</span></td>
+<td style="background:rgba(242,185,120,0.082)"><span class="score">65.4</span><span class="cell-delta decline" aria-label="−0.6 points versus VG-LLM (3B)" title="−0.6 points vs. VG-LLM (3B)">−0.6</span></td>
+<td style="background:rgba(242,185,120,0.064)"><span class="score">37.7</span><span class="cell-delta decline" aria-label="−0.1 points versus VG-LLM (3B)" title="−0.1 points vs. VG-LLM (3B)">−0.1</span></td>
+<td style="background:rgba(111,157,229,0.082)"><span class="score">55.8</span><span class="cell-delta gain" aria-label="+0.6 points versus VG-LLM (3B)" title="+0.6 points vs. VG-LLM (3B)">+0.6</span></td>
+<td style="background:rgba(242,185,120,0.241)"><span class="score">54.2</span><span class="cell-delta decline" aria-label="−5.0 points versus VG-LLM (3B)" title="−5.0 points vs. VG-LLM (3B)">−5.0</span></td>
+<td style="background:rgba(242,185,120,0.161)"><span class="score">41.8</span><span class="cell-delta decline" aria-label="−2.8 points versus VG-LLM (3B)" title="−2.8 points vs. VG-LLM (3B)">−2.8</span></td>
+<td style="background:rgba(111,157,229,0.067)"><span class="score best">45.8</span><span class="cell-delta gain" aria-label="+0.2 points versus VG-LLM (3B)" title="+0.2 points vs. VG-LLM (3B)">+0.2</span></td>
+<td style="background:rgba(111,157,229,0.096)"><span class="score">34.5</span><span class="cell-delta gain" aria-label="+1.0 points versus VG-LLM (3B)" title="+1.0 points vs. VG-LLM (3B)">+1.0</span></td>
+<td style="background:rgba(242,185,120,0.310)"><span class="score">29.5</span><span class="cell-delta decline" aria-label="−6.9 points versus VG-LLM (3B)" title="−6.9 points vs. VG-LLM (3B)">−6.9</span></td>
+</tr>
+</tbody></table></div>
+<p class="table-description">Video-based spatial reasoning across four numerical tasks and four multiple-choice tasks.</p>
+<p class="table-note"><strong>Bold</strong>: best across all models. <span class="legend-swatch"></span> Our row; small numbers show change vs. VG-LLM (3B). A dash means not reported.</p></article>
+<article class="task-results" id="results-image-spatial" role="tabpanel" aria-labelledby="result-tab-image-spatial" tabindex="0" hidden><div class="task-table-heading"><div><p class="eyebrow">CV-Bench</p><h3>Image spatial reasoning</h3></div><a class="table-paper-link" href="assets/manuscript.pdf">Paper</a></div>
+<p class="result-takeaway">MoVE-MLLM reaches 81.2 average accuracy and ties the best 3D score at 89.1.</p>
+<div class="table-scroll" role="region" aria-label="CV-Bench full results" tabindex="0"><table class="paper-table image-spatial"><caption>CV-Bench · Image spatial reasoning</caption><thead>
+<tr><th scope="col">Model</th>
+<th scope="col">2D (%)</th>
+<th scope="col">3D (%)</th>
+<th scope="col">Avg. (%)</th>
+</tr></thead><tbody>
+<tr class="baseline-row" data-model="Mini-Gemini-HD-34B"><th scope="row">Mini-Gemini-HD-34B</th>
+<td><span class="score">71.5</span></td>
+<td><span class="score">79.2</span></td>
+<td><span class="score">75.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="LLaVA-NeXT-34B"><th scope="row">LLaVA-NeXT-34B</th>
+<td><span class="score">73.0</span></td>
+<td><span class="score">74.8</span></td>
+<td><span class="score">73.9</span></td>
+</tr>
+<tr class="baseline-row" data-model="Cambrian-1-34B"><th scope="row">Cambrian-1-34B</th>
+<td><span class="score best">74.0</span></td>
+<td><span class="score">79.7</span></td>
+<td><span class="score">76.9</span></td>
+</tr>
+<tr class="baseline-row" data-model="SAT-LLaVA-Video-7B"><th scope="row">SAT-LLaVA-Video-7B</th>
+<td><span class="score">73.0</span></td>
+<td><span class="score">83.8</span></td>
+<td><span class="score">78.4</span></td>
+</tr>
+<tr class="baseline-row" data-model="SPAR-8B"><th scope="row">SPAR-8B</th>
+<td><span class="score">72.3</span></td>
+<td><span class="score best">89.1</span></td>
+<td><span class="score">80.7</span></td>
+</tr>
+<tr class="baseline-row" data-model="VG-LLM-4B"><th scope="row">VG-LLM-4B</th>
+<td><span class="score">71.3</span></td>
+<td><span class="score">87.7</span></td>
+<td><span class="score">79.5</span></td>
+</tr>
+<tr class="ours-row" data-model="MoVE-MLLM (Qwen2.5-VL-3B)"><th scope="row">MoVE-MLLM (Qwen2.5-VL-3B)<span class="ours-label">Ours</span></th>
+<td style="background:rgba(111,157,229,0.310)"><span class="score">73.2</span><span class="cell-delta gain" aria-label="+1.9 points versus VG-LLM-4B" title="+1.9 points vs. VG-LLM-4B">+1.9</span></td>
+<td style="background:rgba(111,157,229,0.244)"><span class="score best">89.1</span><span class="cell-delta gain" aria-label="+1.4 points versus VG-LLM-4B" title="+1.4 points vs. VG-LLM-4B">+1.4</span></td>
+<td style="background:rgba(111,157,229,0.284)"><span class="score best">81.2</span><span class="cell-delta gain" aria-label="+1.7 points versus VG-LLM-4B" title="+1.7 points vs. VG-LLM-4B">+1.7</span></td>
+</tr>
+</tbody></table></div>
+<p class="table-description">Single-image spatial reasoning: counting and spatial relations (2D), depth and distance (3D).</p>
+<p class="table-note"><strong>Bold</strong>: best across all models. <span class="legend-swatch"></span> Our row; small numbers show change vs. VG-LLM-4B. A dash means not reported.</p></article>
+</section>
+<section id="qualitative" class="section qualitative-section">
+<div class="section-heading"><div><p class="eyebrow">Gallery</p><h2>Qualitative examples</h2></div><div class="qualitative-controls"><button id="qualitative-pause" class="plain-button" aria-pressed="false">Pause</button><button id="qualitative-prev" aria-label="Previous qualitative example">‹</button><button id="qualitative-next" aria-label="Next qualitative example">›</button></div></div>
+<div class="qualitative-instruction"><span id="qualitative-task" class="small-label"></span><p id="qualitative-question"></p></div>
+<div id="qualitative-views" class="qualitative-views"><figure><img alt="" loading="lazy"><figcaption></figcaption></figure><figure><img alt="" loading="lazy"><figcaption></figcaption></figure><figure><img alt="" loading="lazy"><figcaption></figcaption></figure></div>
+<div class="qualitative-answer" id="qualitative-answer-wrap"><span>MoVE-MLLM</span><p id="qualitative-answer"></p></div>
+<div class="qualitative-meta"><p id="qualitative-note"></p><span id="qualitative-count"></span></div>
+<div id="qualitative-thumbnails" class="qualitative-thumbnails" aria-label="Choose a qualitative example"></div>
+<p class="caption qualitative-footnote">Animated playback of selected paper views. Boxes show annotated targets. Captions and answers are recorded model outputs.</p>
+</section>
+<section id="citation" class="section citation"><div class="section-heading"><h2>Citation</h2><button id="copy-citation" class="plain-button">Copy BibTeX</button></div><pre id="bibtex">@misc{cheng2026move,
+  title={Adaptive Spatial Reasoning with Evolving
+         Visual Expert Selection},
+  author={Cheng, Yu and Du, Zhipeng and Bilen, Hakan},
+  year={2026},
+  note={Manuscript}
+}</pre><span id="copy-status" role="status"></span></section>
+<footer><span>MoVE-MLLM · University of Edinburgh</span><a href="#top">Back to top</a></footer>
+</main>
+<dialog id="lightbox" aria-label="Method diagram"><button id="close-lightbox" class="button">Close</button><img src="assets/overview_.png" alt="Full-size MoVE-MLLM architecture"></dialog>
+<script src="routing-examples-data.js"></script><script src="routing-video-overlays.js"></script><script src="app.js"></script><script src="results-tabs.js"></script><script src="qualitative-data.js"></script><script src="qualitative.js"></script>
+</body></html>
